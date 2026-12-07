@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Візуалізація GPS-вимірювань і визначення координат методом трилатерації">
+  <title>GPS Visualizer — Лабораторна робота №3</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ЛАБОРАТОРНО-ПРАКТИЧНЕ ЗАНЯТТЯ №3</p>
+        <h1>GPS Visualizer</h1>
+        <p class="subtitle">Визначення координат об’єкта методом трилатерації</p>
+      </div>
+      <div class="connection-card">
+        <span id="connectionDot" class="status-dot"></span>
+        <div>
+          <strong id="connectionStatus">Не підключено</strong>
+          <small id="connectionDetail">ws://localhost:21701</small>
+        </div>
+        <button id="connectButton" class="button primary">Підключити</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="summary-grid" aria-label="Стан системи">
+        <article class="metric-card"><span class="metric-label">Повідомлень отримано</span><strong id="messageCount">0</strong><span class="metric-hint">WebSocket</span></article>
+        <article class="metric-card"><span class="metric-label">Успішних розрахунків</span><strong id="calculationCount">0</strong><span class="metric-hint">після перевірки синхронності</span></article>
+        <article class="metric-card"><span class="metric-label">Розкид часу</span><strong id="timeSpread">—</strong><span class="metric-hint">між трьома вимірюваннями</span></article>
+        <article class="metric-card"><span class="metric-label">Активних супутників</span><strong id="satelliteCount">0 / 3</strong><span class="metric-hint">актуальні вимірювання</span></article>
+      </section>
+
+      <section class="main-grid">
+        <article class="panel chart-panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">ПОЛОЖЕННЯ В ПРОСТОРІ</p><h2>Координатна площина</h2></div>
+            <span class="unit-tag">X, Y — км</span>
+          </div>
+          <div id="gpsChart" role="img" aria-label="Графік координат супутників та оцінок положення об'єкта"></div>
+          <div class="legend-row">
+            <span><i class="legend-dot satellite"></i>Супутники</span>
+            <span><i class="legend-dot analytical"></i>Аналітичний метод</span>
+            <span><i class="legend-dot numerical"></i>Чисельний метод</span>
+          </div>
+          <p id="chartMessage" class="chart-message">Очікування даних від GPS-емулятора.</p>
+        </article>
+
+        <aside class="side-column">
+          <article class="panel">
+            <div class="panel-heading compact"><div><p class="eyebrow">ОСТАННІ ВИМІРЮВАННЯ</p><h2>Супутники</h2></div></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>ID</th><th>X / Y, км</th><th>R, км</th></tr></thead>
+                <tbody id="satelliteRows"><tr><td colspan="3" class="empty-cell">Даних поки немає</td></tr></tbody>
+              </table>
+            </div>
+            <p class="small-note">Відстань: R = 300 × (receivedAt − sentAt), де час — у мілісекундах.</p>
+          </article>
+
+          <article class="panel position-panel">
+            <div class="panel-heading compact"><div><p class="eyebrow">ОЦІНКА КООРДИНАТ</p><h2>Положення об’єкта</h2></div></div>
+            <div class="position-result red"><span>Аналітичний метод</span><strong id="analyticalPosition">—</strong><small id="analyticalResidual">Нев’язка: —</small></div>
+            <div class="position-result blue"><span>Чисельний метод · градієнтний спуск</span><strong id="numericalPosition">—</strong><small id="numericalResidual">Нев’язка: —</small></div>
+            <p id="solverStatus" class="small-note">Розрахунок буде виконано після отримання трьох синхронізованих вимірювань.</p>
+          </article>
+        </aside>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel">
+          <div class="panel-heading compact"><div><p class="eyebrow">СИНХРОНІЗАЦІЯ</p><h2>Умови розрахунку</h2></div></div>
+          <div class="setting-row"><label for="syncThreshold">Допустимий розкид receivedAt</label><div class="input-with-unit"><input id="syncThreshold" type="number" min="1" max="1000" step="1" value="100"><span>мс</span></div></div>
+          <div class="setting-row"><span>Час застарівання супутника</span><strong>15 с</strong></div>
+          <div class="setting-row"><span>Фізична зона</span><strong>100 × 100 км</strong></div>
+          <p class="small-note">Розрахунок виконується лише за наявності трьох різних супутників, якщо різниця між найбільшим і найменшим receivedAt не перевищує заданий поріг.</p>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading compact"><div><p class="eyebrow">ДОДАТКОВЕ ЗАВДАННЯ</p><h2>Порівняння стабільності</h2></div><button id="resetStatsButton" class="button subtle">Скинути</button></div>
+          <div class="stats-table">
+            <div class="stats-header"><span>Показник</span><span>Аналітичний</span><span>Чисельний</span></div>
+            <div><span>Середнє зміщення</span><strong id="analyticMean">—</strong><strong id="numericMean">—</strong></div>
+            <div><span>Медіанне зміщення</span><strong id="analyticMedian">—</strong><strong id="numericMedian">—</strong></div>
+            <div><span>Максимальне зміщення</span><strong id="analyticMax">—</strong><strong id="numericMax">—</strong></div>
+          </div>
+          <div class="agreement-box"><span>Середня різниця між методами</span><strong id="methodDifference">—</strong></div>
+          <p class="small-note">Зміщення — відстань між двома послідовними оцінками одного методу. Це показник зміни оцінки в часі, а не лише похибки алгоритму.</p>
+        </article>
+      </section>
+
+      <footer>GPS Visualizer · WebSocket · Аналітична трилатерація · Власний градієнтний спуск</footer>
+    </main>
+  </div>
+</body>
+</html>
