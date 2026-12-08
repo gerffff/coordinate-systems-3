@@ -44,7 +44,8 @@
 
 ### Графік із положеннями супутників та об'єкта, визначеними обома методами
 
-![GPS-візуалізація](docs/gps-live.png)
+<img width="1314" height="693" alt="image" src="https://github.com/user-attachments/assets/d6076b86-08dc-41cc-a2aa-70a4cb529d1d" />
+
 
 ### Статистика зміщень після кількох хвилин роботи застосунку
 
